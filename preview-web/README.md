@@ -13,9 +13,11 @@ For Multiplayer, also run `npm run rooms` from `preview-web` in a second termina
 
 ## Playtest defaults
 
-- Classic: 60 fixed seconds, words of at least two letters, one point per letter. The best completed score is stored on this browser only.
-- Survival: three hearts, four accepted words per floor, rising word length and rotating banned letters. Blank input does not cost a heart. The deepest completed run is stored on this browser only.
+- Classic: alternate turns with the bot, 60 fixed seconds, words of at least two letters, one point per letter. The best completed score is stored on this browser only.
+- Survival: alternate turns with the bot, three hearts, four accepted player words per floor, rising word length and rotating banned letters. Blank input does not cost a heart. The deepest completed run is stored on this browser only.
 - Multiplayer: 2–6 guests and a shared word chain. The host picks highest score after three rounds or last player standing. Turns last 20 seconds. A timed-out score-match player loses the turn; a timed-out elimination player is out. If a player leaves mid-match, the match ends without a winner.
+
+The bot follows the last-letter chain, shares the no-repeats rule, and obeys the active floor rules. Only player words earn points or advance floors. A run ends in a win when the bot cannot play a legal word.
 
 These values are playtest defaults, not a final balance decision. Guest bests have no connection to ranked play or the original game's browser storage.
 
