@@ -182,7 +182,8 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .arcade *, .arcade *::before, .arcade *::after { animation: none !important; transition: none !important; }
 }
-.survival-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.survival-tools { display: flex; gap: .55rem; flex-wrap: wrap; }
+.survival-token-help { font-size: .87rem; }
 .round-stats .heart-count { color: var(--danger); letter-spacing: .06em; line-height: 1.2; }
 .play-rule { border-inline-start: 3px solid var(--accent); border-radius: .4rem; padding: .7rem .8rem; background: var(--subtle); }
 .play-rule a { color: var(--accent); font-weight: 700; }

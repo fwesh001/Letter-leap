@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { loadGameDictionary } from './game/dictionary';
-import { awaitingBot, BOT_DELAY_MS } from './game/solo-bot.ts';
-import { playSurvivalBot, startSurvival, submitSurvival, wordsPerSurvivalFloor } from './game/survival.ts';
+import { awaitingBot } from './game/solo-bot.ts';
+import { maxSurvivalHearts, playSurvivalBot, spendSurvivalToken, startSurvival, submitSurvival, SURVIVAL_BOT_DELAY_MS, wordsPerSurvivalFloor } from './game/survival.ts';
 import type { SurvivalRun } from './game/survival.ts';
 
-const FLOOR_KEY = 'letter-leap-preview.survival-best';
+const FLOOR_KEY = 'letter-leap-preview.survival-best.v2';
 const rejection = {
   empty: 'Type a word first.',
   repeated: 'That word is already in this chain.',
   'too-short': 'Your word is shorter than the floor minimum.',
   'wrong-letter': 'Start with the required letter.',
   'not-in-dictionary': 'That word is not in the dictionary.',
-  'banned-letter': 'This floor bans that letter.',
+  'banned-letter': 'That word contains the corrupted letter.',
   ended: 'The run has ended.',
   'bot-turn': 'Wait for the bot’s turn.',
 };
@@ -57,8 +57,11 @@ export function SurvivalGame() {
     const timer = window.setTimeout(() => {
       const next = playSurvivalBot(run, dictionary);
       setRun(current => current === run ? next : current);
-      if (!next.botStuck) setMessage(`Bot played ${next.words.at(-1)}. Your turn: ${next.nextLetter.toUpperCase()}.`);
-    }, BOT_DELAY_MS);
+      if (!next.botStuck) {
+        const floor = next.floor > run.floor ? ` Floor ${next.floor} reached.` : '';
+        setMessage(`Bot played ${next.words.at(-1)}. Your turn: ${next.nextLetter.toUpperCase()}.${floor}`);
+      }
+    }, SURVIVAL_BOT_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [run, dictionary, botTurn]);
 
@@ -67,7 +70,7 @@ export function SurvivalGame() {
     setLoadError(false);
     try {
       setDictionary(await loadGameDictionary());
-      setRun(startSurvival('a'));
+      setRun(startSurvival());
       setWord('');
       setMessage('');
     } catch {
@@ -84,17 +87,38 @@ export function SurvivalGame() {
     setRun(step.run);
     if (step.result.accepted) {
       setWord('');
-      setMessage(step.advanced ? `Floor ${step.run.floor}. New rule active. Bot is thinking…` : `${step.result.word} accepted. Bot is thinking…`);
+      const reward = [
+        step.advanced && `Floor ${step.run.floor} reached.`,
+        step.run.tokens > run.tokens && 'Rare combo! +1 token.',
+        step.run.hearts > run.hearts && 'Perfect streak! +1 heart.',
+      ].filter(Boolean).join(' ');
+      setMessage(`${step.result.word} accepted. ${reward ? reward + ' ' : ''}Bot is thinking…`);
     } else {
       const cost = step.run.hearts < run.hearts ? ' One heart lost.' : '';
+      if (cost) {
+        setWord('');
+        input.current?.focus();
+      }
       setMessage(rejection[step.result.reason] + cost);
     }
+  }
+
+  function useToken(action: 'reset' | 'skip') {
+    if (!run) return;
+    const next = spendSurvivalToken(run, action);
+    if (next === run) return;
+    setRun(next);
+    setWord('');
+    const floor = next.floor > run.floor ? ` Floor ${next.floor} reached.` : '';
+    setMessage(action === 'reset' ? `New starting letter: ${next.nextLetter.toUpperCase()}.` : `Safe skip used. No heart lost.${floor}`);
+    // Spending the last token disables its button, so return focus to play.
+    input.current?.focus();
   }
 
   return (
     <section className="classic" aria-labelledby="survival-title">
       <h2 id="survival-title">Survival</h2>
-      <p>Clear floors by chaining words with the bot. New rules kick in as you climb.</p>
+      <p>No timer. Chain words with the bot and survive as the minimum word length rises.</p>
       <p>Deepest floor: <strong>{best || 'None yet'}</strong></p>
       {!alive && (
         <>
@@ -109,11 +133,12 @@ export function SurvivalGame() {
         <>
           <div className="round-stats survival-stats">
             <p>Floor <strong>{run.floor}</strong></p>
-            <p>Hearts <strong className="heart-count"><span aria-hidden="true">{'♥'.repeat(run.hearts)}{'♡'.repeat(3 - run.hearts)}</span><span className="sr-only">{run.hearts} of 3 hearts</span></strong></p>
-            <p>Floor progress <strong>{run.wordsOnFloor}/{wordsPerSurvivalFloor} words</strong></p>
+            <p>Hearts <strong className="heart-count"><span aria-hidden="true">{'♥'.repeat(run.hearts)}{'♡'.repeat(maxSurvivalHearts - run.hearts)}</span><span className="sr-only">{run.hearts} of {maxSurvivalHearts} hearts</span></strong></p>
+            <p>Tokens <strong>{run.tokens}</strong></p>
+            <p>Floor progress <strong>{run.exchanges % wordsPerSurvivalFloor}/{wordsPerSurvivalFloor}</strong></p>
           </div>
-          <p className="play-rule" id="survival-rule">{botTurn ? 'Bot starts with' : 'Start with'} <strong>{run.nextLetter.toUpperCase()}</strong>. Use at least {run.rule.minimumLength} letters.
-            {run.rule.bannedLetter && <> No <strong>{run.rule.bannedLetter.toUpperCase()}</strong>.</>}
+          <p className="play-rule" id="survival-rule">{botTurn ? 'Bot starts with' : 'Start with'} <strong>{run.nextLetter.toUpperCase()}</strong>. Use at least {run.floor} letters.
+            {run.corruption && <> Avoid <strong>{run.corruption.letter.toUpperCase()}</strong> for {run.corruption.remaining} more {run.corruption.remaining === 1 ? 'turn' : 'turns'}.</>}
           </p>
           <form onSubmit={submit}>
             <label htmlFor="survival-word">Survival word</label>
@@ -125,6 +150,11 @@ export function SurvivalGame() {
             </div>
           </form>
           <p id="survival-feedback" role="status">{message}</p>
+          <div className="survival-tools" role="group" aria-label="Survival token tools" aria-describedby="survival-token-help">
+            <button type="button" disabled={botTurn || !run.tokens} onClick={() => useToken('reset')}>Reroll letter</button>
+            <button type="button" disabled={botTurn || !run.tokens} onClick={() => useToken('skip')}>Safe skip</button>
+          </div>
+          <p id="survival-token-help" className="survival-token-help">Each tool costs 1 token. Skip advances the floor without risking a heart. Play a word with two letters from Q, X, U, Z, V, W, Y to earn a token.</p>
           {run.words.length > 0 && <ul className="word-chain" aria-label="Survival word chain">{run.words.map((item, index) => <li key={item}><strong>{index % 2 ? 'Bot' : 'You'}:</strong> {item}</li>)}</ul>}
         </>
       )}
