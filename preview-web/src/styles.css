@@ -192,3 +192,22 @@ button:disabled { cursor: default; }
   .survival-stats p { padding-inline: .45rem; }
   .survival-stats p strong { font-size: 1.02rem; }
 }
+
+.account-panel {
+  margin-block: 1.25rem 1.65rem;
+  padding: .85rem 1.1rem;
+  border: 1px solid var(--stroke);
+  border-radius: .9rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.account-panel summary { padding-block: .3rem; font-weight: 800; cursor: pointer; }
+.account-panel p, .account-form small { color: var(--quiet); }
+.account-panel [role="alert"] { color: var(--danger); }
+.account-form { display: grid; gap: .5rem; max-width: 30rem; }
+.account-form label { font-weight: 700; }
+.account-form input {
+  min-height: 44px; width: 100%; background: var(--bg); color: var(--fg);
+  border: 1px solid var(--stroke); border-radius: .7rem; padding: .5rem .7rem;
+}
+.account-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .35rem; }

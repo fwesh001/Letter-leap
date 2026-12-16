@@ -1,3 +1,4 @@
+import { AccountPanel } from './AccountPanel';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ClassicGame } from './ClassicGame';
 import { SurvivalGame } from './SurvivalGame';
@@ -127,6 +128,7 @@ export function Arcade() {
                 ))}
               </ul>
             </section>
+            <AccountPanel />
           </>
         )}
         <div className="play-view" hidden={!active} ref={panel} tabIndex={-1} aria-label={active ? `${active.label} game` : undefined}>
