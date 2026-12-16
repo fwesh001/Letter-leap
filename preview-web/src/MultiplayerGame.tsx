@@ -97,6 +97,9 @@ export function MultiplayerGame() {
     <section className="classic" aria-labelledby="multiplayer-title">
       <h2 id="multiplayer-title">Multiplayer</h2>
       <p>Invite friends by room code. The host chooses how to win.</p>
+      {!import.meta.env.VITE_ROOMS_ORIGIN && !import.meta.env.DEV && !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) && (
+        <p className="play-rule">Online rooms aren’t connected to this playtest yet. <a href="https://letter-leap.onrender.com/">Play online in the original game ↗</a></p>
+      )}
       {status!=='online' && <button type="button" onClick={connect} disabled={status==='connecting'}>
         {status==='connecting'?'Connecting…':status==='offline'?'Reconnect':'Connect to Multiplayer'}
       </button>}
@@ -112,7 +115,7 @@ export function MultiplayerGame() {
       )}
       {room && (
         <>
-          <p>Room code: <strong>{room.code}</strong></p>
+          <p className="play-rule room-code">Room code: <strong>{room.code}</strong></p>
           <ul aria-label="Room players">{(match?.players ?? room.players).map(player=>
             <li key={player.id}>{player.name}{player.id===room.host?' (host)':''}{'score' in player?` · ${player.score} points`:''}
               {'active' in player && !player.active?' · eliminated':''}</li>
