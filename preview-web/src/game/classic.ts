@@ -1,4 +1,5 @@
 import { normalizeWord, validateWord } from './word-rules.ts';
+import { awaitingBot, pickBotWord } from './solo-bot.ts';
 import type { WordResult } from './word-rules.ts';
 
 export const CLASSIC_DURATION_MS = 60_000;
@@ -9,6 +10,7 @@ export interface ClassicRound {
   readonly nextLetter: string;
   readonly words: readonly string[];
   readonly score: number;
+  readonly botStuck?: boolean;
 }
 
 export function startClassic(now: number, openingLetter: string): ClassicRound {
@@ -24,8 +26,10 @@ export function submitClassic(
   word: string,
   dictionary: ReadonlySet<string>,
   now: number,
-): { round: ClassicRound; result: WordResult | { accepted: false; reason: 'expired' } } {
+): { round: ClassicRound; result: WordResult | { accepted: false; reason: 'expired' | 'bot-turn' | 'ended' } } {
   if (now >= round.endsAt) return { round, result: { accepted: false, reason: 'expired' } };
+  if (round.botStuck) return { round, result: { accepted: false, reason: 'ended' } };
+  if (awaitingBot(round.words)) return { round, result: { accepted: false, reason: 'bot-turn' } };
   const result = validateWord(word, {
     requiredLetter: round.nextLetter,
     minimumLength: CLASSIC_MINIMUM_LENGTH,
@@ -37,4 +41,16 @@ export function submitClassic(
     result,
     round: { ...round, words: [...round.words, result.word], score: round.score + result.word.length, nextLetter: result.nextLetter },
   };
+}
+
+export function playClassicBot(
+  round: ClassicRound, dictionary: ReadonlySet<string>, now: number, random?: () => number,
+): ClassicRound {
+  if (now >= round.endsAt || !awaitingBot(round.words, round.botStuck)) return round;
+  const word = pickBotWord({
+    dictionary, requiredLetter: round.nextLetter, minimumLength: CLASSIC_MINIMUM_LENGTH,
+    usedWords: new Set(round.words),
+  }, random);
+  if (!word) return { ...round, botStuck: true };
+  return { ...round, words: [...round.words, word], nextLetter: word.slice(-1) };
 }
