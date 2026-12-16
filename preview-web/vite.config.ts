@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const proxy = {
-  '/socket.io': { target: 'http://127.0.0.1:3000', ws: true },
   '/preview-socket.io': { target: 'http://127.0.0.1:3001', ws: true },
 };
 

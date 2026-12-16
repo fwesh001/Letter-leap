@@ -58,3 +58,17 @@ h1 {
   padding-inline: .5rem;
   overflow-wrap: anywhere;
 }
+
+.room-setup {
+  display: grid;
+  gap: .5rem;
+  max-width: 24rem;
+}
+
+.room-setup input, .room-setup select {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  font: inherit;
+  width: 100%;
+}
