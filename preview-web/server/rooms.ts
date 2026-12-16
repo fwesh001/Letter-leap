@@ -7,8 +7,43 @@ import { endOnDisconnect, expireTurn, startMatch, submitMatch } from '../src/gam
 import type { Match, MatchFormat } from '../src/game/multiplayer.ts';
 
 const dictionary = createDictionary(readFileSync(new URL('../../frontend/data/words.txt', import.meta.url), 'utf8'));
-const server = createServer();
-const io = new Server(server, { path:'/preview-socket.io', maxHttpBufferSize:4096, serveClient:false });
+const host = process.env.ROOMS_HOST || '127.0.0.1';
+const port = Number(process.env.PORT ?? 3001);
+const origins = (process.env.ROOMS_ALLOWED_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean);
+if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) throw new Error('PORT must be a valid TCP port.');
+if (host !== '127.0.0.1' && !origins.length) throw new Error('Hosted rooms need ROOMS_ALLOWED_ORIGINS.');
+for (const origin of origins) {
+  const parsed = new URL(origin);
+  if (parsed.origin !== origin || !['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error('ROOMS_ALLOWED_ORIGINS must contain exact HTTP(S) origins, without paths or trailing slashes.');
+  }
+}
+
+const originAllowed = (origin: string | undefined) => !!origin && origins.includes(origin);
+const server = createServer((request, response) => {
+  response.setHeader('Cache-Control', 'no-store');
+  if (request.method === 'GET' && request.url === '/healthz') {
+    const origin = request.headers.origin;
+    if (originAllowed(origin) && origin) {
+      response.setHeader('Access-Control-Allow-Origin', origin);
+      response.setHeader('Vary', 'Origin');
+    }
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end('{"ok":true}');
+    return;
+  }
+  response.writeHead(404).end();
+});
+const io = new Server(server, {
+  path: '/preview-socket.io',
+  maxHttpBufferSize: 4096,
+  serveClient: false,
+  ...(origins.length ? {
+    cors: { origin: origins },
+    // CORS handles polling; the handshake check also covers direct WebSockets.
+    allowRequest: (request, done) => done(null, originAllowed(request.headers.origin)),
+  } : {}),
+});
 const rooms = new Map<string, Room>();
 const membership = new Map<string, string>();
 
@@ -128,4 +163,4 @@ io.on('connection',socket=>{
   socket.on('room:leave',()=>{leave();socket.emit('room:cleared');});
   socket.on('disconnect',leave);
 });
-server.listen(3001,'127.0.0.1',()=>console.log('Letter-Leap preview rooms listening on port 3001'));
+server.listen(port, host, () => console.log(`Letter-Leap preview rooms listening on ${host}:${port}`));
