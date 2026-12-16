@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { secondsRemaining, startClassic, submitClassic } from './game/classic.ts';
+import { playClassicBot, secondsRemaining, startClassic, submitClassic } from './game/classic.ts';
 import type { ClassicRound } from './game/classic.ts';
+import { awaitingBot, BOT_DELAY_MS } from './game/solo-bot.ts';
 import { loadGameDictionary } from './game/dictionary';
 
 const BEST_KEY = 'letter-leap-preview.classic-best';
@@ -13,6 +14,8 @@ const messages = {
   'not-in-dictionary': 'That word is not in the dictionary.',
   'banned-letter': 'This word contains a banned letter.',
   expired: 'Time is up.',
+  'bot-turn': 'Wait for the bot’s turn.',
+  ended: 'This round is over.',
 };
 
 function readBest(): number {
@@ -48,7 +51,8 @@ export function ClassicGame() {
     return () => window.clearInterval(timer);
   }, [round]);
 
-  const ended = round !== undefined && remaining === 0;
+  const ended = round !== undefined && (remaining === 0 || round.botStuck === true);
+  const botTurn = round !== undefined && !ended && awaitingBot(round.words);
   const score = round?.score ?? 0;
 
   useEffect(() => {
@@ -63,8 +67,20 @@ export function ClassicGame() {
   }, [ended, score]);
 
   useEffect(() => {
-    if (round && !ended) entry.current?.focus();
-  }, [round, ended]);
+    if (round && !ended && !botTurn) entry.current?.focus();
+  }, [round, ended, botTurn]);
+
+  useEffect(() => {
+    if (!round || !dictionary || !botTurn) return;
+    const timer = window.setTimeout(() => {
+      const now = performance.now();
+      const next = playClassicBot(round, dictionary, now);
+      if (next === round) return;
+      setRound(current => current === round ? next : current);
+      if (!next.botStuck) setFeedback(`Bot played ${next.words.at(-1)}. Your turn: ${next.nextLetter.toUpperCase()}.`);
+    }, BOT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [round, dictionary, botTurn]);
 
   async function start() {
     let words = dictionary;
@@ -102,13 +118,13 @@ export function ClassicGame() {
     }
     setRound(next);
     setWord('');
-    setFeedback(`${result.word} accepted. Next letter: ${result.nextLetter.toUpperCase()}.`);
+    setFeedback(`${result.word} accepted. Bot is thinking…`);
   }
 
   return (
     <section className="classic" aria-labelledby="classic-title">
       <h2 id="classic-title">Classic</h2>
-      <p>Chain words for 60 seconds and beat your best. Longer words earn more points.</p>
+      <p>Take turns with the bot for 60 seconds and beat your best. Longer words earn more points.</p>
       <p>Personal best: <strong>{best}</strong></p>
       {!round && (
         <>
@@ -121,7 +137,7 @@ export function ClassicGame() {
       {round && !ended && (
         <>
           <div className="round-stats">
-            <p aria-label="Required starting letter">Start with <strong>{round.nextLetter.toUpperCase()}</strong></p>
+            <p aria-label="Required starting letter">{botTurn ? 'Bot starts with' : 'Start with'} <strong>{round.nextLetter.toUpperCase()}</strong></p>
             <p role="timer" aria-label="Time left">{remaining}s</p>
             <p>Score: <strong>{score}</strong></p>
           </div>
@@ -130,17 +146,17 @@ export function ClassicGame() {
             <div className="word-entry">
               <input id="classic-word" ref={entry} value={word} onChange={(event) => setWord(event.target.value)}
                 autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="go" maxLength={64}
-                aria-describedby="classic-feedback" />
-              <button type="submit">Play word</button>
+                aria-describedby="classic-feedback" disabled={botTurn} />
+              <button type="submit" disabled={botTurn}>Play word</button>
             </div>
           </form>
           <p id="classic-feedback" role="status">{feedback}</p>
-          {round.words.length > 0 && <ul className="word-chain" aria-label="Word chain">{round.words.map((item) => <li key={item}>{item}</li>)}</ul>}
+          {round.words.length > 0 && <ul className="word-chain" aria-label="Word chain">{round.words.map((item, index) => <li key={item}><strong>{index % 2 ? 'Bot' : 'You'}:</strong> {item}</li>)}</ul>}
         </>
       )}
       {ended && (
         <>
-          <p role="status">Time’s up. Final score: <strong>{score}</strong>. Chain: {round.words.length} {round.words.length === 1 ? 'word' : 'words'}.</p>
+          <p role="status">{round.botStuck ? 'You win! The bot ran out of words.' : 'Time’s up.'} Final score: <strong>{score}</strong>. Chain: {round.words.length} {round.words.length === 1 ? 'word' : 'words'}.</p>
           <button ref={replay} type="button" onClick={() => void start()}>Play again</button>
         </>
       )}
