@@ -1,4 +1,5 @@
 import { normalizeWord, validateWord } from './word-rules.ts';
+import { awaitingBot, pickBotWord } from './solo-bot.ts';
 import type { WordResult } from './word-rules.ts';
 
 const WORDS_PER_FLOOR = 4;
@@ -17,6 +18,7 @@ export interface SurvivalRun {
   readonly rule: FloorRule;
   readonly nextLetter: string;
   readonly words: readonly string[];
+  readonly botStuck?: boolean;
 }
 
 function floorRule(floor: number, nextLetter: string): FloorRule {
@@ -35,8 +37,9 @@ export function startSurvival(openingLetter: string): SurvivalRun {
 
 export function submitSurvival(
   run: SurvivalRun, word: string, dictionary: ReadonlySet<string>,
-): { run: SurvivalRun; result: WordResult | { accepted: false; reason: 'ended' }; advanced: boolean } {
-  if (run.hearts === 0) return { run, result: { accepted: false, reason: 'ended' }, advanced: false };
+): { run: SurvivalRun; result: WordResult | { accepted: false; reason: 'ended' | 'bot-turn' }; advanced: boolean } {
+  if (run.hearts === 0 || run.botStuck) return { run, result: { accepted: false, reason: 'ended' }, advanced: false };
+  if (awaitingBot(run.words)) return { run, result: { accepted: false, reason: 'bot-turn' }, advanced: false };
   const result = validateWord(word, {
     requiredLetter: run.nextLetter,
     usedWords: new Set(run.words),
@@ -62,6 +65,15 @@ export function submitSurvival(
       words: [...run.words, result.word],
     },
   };
+}
+
+export function playSurvivalBot(
+  run: SurvivalRun, dictionary: ReadonlySet<string>, random?: () => number,
+): SurvivalRun {
+  if (!run.hearts || !awaitingBot(run.words, run.botStuck)) return run;
+  const word = pickBotWord({ dictionary, requiredLetter: run.nextLetter, usedWords: new Set(run.words), ...run.rule }, random);
+  if (!word) return { ...run, botStuck: true };
+  return { ...run, words: [...run.words, word], nextLetter: word.slice(-1) };
 }
 
 export const wordsPerSurvivalFloor = WORDS_PER_FLOOR;
