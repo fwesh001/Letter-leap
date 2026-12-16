@@ -4,9 +4,9 @@ import { SurvivalGame } from './SurvivalGame';
 import { MultiplayerGame } from './MultiplayerGame';
 
 const modes = [
-  { id: 'classic', number: '01', mark: '⚡', label: 'Classic', tag: 'TIME ATTACK', description: 'Race the clock against the bot and chase your best score.', Game: ClassicGame },
-  { id: 'survival', number: '02', mark: '♥', label: 'Survival', tag: 'ENDURANCE', description: 'Climb the floors, protect your hearts, and adapt to new rules.', Game: SurvivalGame },
-  { id: 'multiplayer', number: '03', mark: '⇄', label: 'Multiplayer', tag: 'VERSUS', description: 'Share a room code and see who can keep the chain alive.', Game: MultiplayerGame },
+  { id: 'classic', number: '01', mark: 'bolt', label: 'Classic', tag: 'TIME ATTACK', description: 'Race the clock against the bot and chase your best score.', Game: ClassicGame },
+  { id: 'survival', number: '02', mark: 'heart', label: 'Survival', tag: 'ENDURANCE', description: 'Climb the floors, protect your hearts, and adapt to new rules.', Game: SurvivalGame },
+  { id: 'multiplayer', number: '03', mark: 'versus', label: 'Multiplayer', tag: 'VERSUS', description: 'Share a room code and see who can keep the chain alive.', Game: MultiplayerGame },
 ] as const;
 type Mode = typeof modes[number]['id'];
 type Theme = 'light' | 'dark';
@@ -17,6 +17,19 @@ function readTheme(): Theme | undefined {
     const saved = localStorage.getItem(themeKey);
     return saved === 'light' || saved === 'dark' ? saved : undefined;
   } catch { return undefined; }
+}
+
+const iconPaths = {
+  bolt: 'M13 2 4 13h7l-1 9 10-12h-7l1-8Z',
+  heart: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z',
+  versus: 'M3 8h16m-4-4 4 4-4 4m6 4H5m4-4-4 4 4 4',
+  arrow: 'M6 18 18 6M7 6h11v11',
+  sun: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  moon: 'M20.5 14a8.6 8.6 0 0 1-10.5-10.5A8.7 8.7 0 1 0 20.5 14Z',
+} as const;
+
+function Icon({ name }: { name: keyof typeof iconPaths }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[name]} /></svg>;
 }
 
 function ChainArt() {
@@ -77,13 +90,13 @@ export function Arcade() {
       <header className="site-header">
         <div className="site-inner">
           <button className="brand" type="button" onClick={() => navigate()} aria-label="Letter Leap home">
-            <span className="brand-tile" aria-hidden="true">L<span>↗</span></span>
+            <span className="brand-tile" aria-hidden="true">L<span><Icon name="arrow" /></span></span>
             <span>LETTER<span className="brand-divider">/</span>LEAP</span>
           </button>
           <div className="header-right">
             <span className="build-status"><i /> PLAYTEST BUILD</span>
             <button className="theme-switch" type="button" onClick={toggleTheme} aria-label="Switch color theme">
-              <span className="sun" aria-hidden="true">☀</span><span className="moon" aria-hidden="true">☾</span>
+              <span className="sun" aria-hidden="true"><Icon name="sun" /></span><span className="moon" aria-hidden="true"><Icon name="moon" /></span>
             </button>
           </div>
         </div>
@@ -106,8 +119,8 @@ export function Arcade() {
                 {modes.map(item => (
                   <li key={item.id}>
                     <button className="mode-card" data-mode={item.id} type="button" onClick={() => navigate(item.id)}>
-                      <span className="mode-top"><span className="mode-mark" aria-hidden="true">{item.mark}</span><span className="micro">{item.number} / {item.tag}</span></span>
-                      <span className="mode-title">{item.label}<span aria-hidden="true">↗</span></span>
+                      <span className="mode-top"><span className="mode-mark" aria-hidden="true"><Icon name={item.mark} /></span><span className="micro">{item.number} / {item.tag}</span></span>
+                      <span className="mode-title">{item.label}<span aria-hidden="true"><Icon name="arrow" /></span></span>
                       <span className="mode-description">{item.description}</span>
                     </button>
                   </li>
