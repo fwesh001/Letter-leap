@@ -1,13 +1,6 @@
-# Letter-Leap foundation preview
+# Letter-Leap gameplay preview
 
-Requires Node 24+ and npm. Start the unchanged game server from the repository root:
-
-```sh
-npm ci
-npm start
-```
-
-From a second terminal, run the isolated React preview:
+The preview is separate from the original game. It needs Node.js 24+ and npm.
 
 ```sh
 cd preview-web
@@ -16,8 +9,20 @@ npm test
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. To check a production build locally, run `npm run build` and `npm run preview`, then open http://127.0.0.1:4173.
+For Multiplayer, also run `npm run rooms` from `preview-web` in a second terminal. Open http://127.0.0.1:5173. To check the built app, run `npm run build` then `npm run preview` and open http://127.0.0.1:4173. Use two browser tabs or windows to create and join the same room code.
 
-The preview requests the existing public room list and displays only its count. It never creates or joins a room. Vite forwards Socket.IO's local polling and WebSocket traffic to the unchanged server on port 3000; see the [Vite server proxy](https://vite.dev/config/server-options#server-proxy) and [preview proxy](https://vite.dev/config/preview-options#preview-proxy) options. Both Vite entry points bind to loopback. Neither is a hosted deployment config. The original game is still on port 3000.
+## Playtest defaults
 
-Phase 1 does not replace any route or write to old browser storage. See the [baseline](../docs/phase-1-baseline.md) for current behavior and data that later phases must account for.
+- Classic: 60 fixed seconds, words of at least two letters, one point per letter. The best completed score is stored on this browser only.
+- Survival: three hearts, four accepted words per floor, rising word length and rotating banned letters. Blank input does not cost a heart. The deepest completed run is stored on this browser only.
+- Multiplayer: 2–6 guests and a shared word chain. The host picks highest score after three rounds or last player standing. Turns last 20 seconds. A timed-out score-match player loses the turn; a timed-out elimination player is out. If a player leaves mid-match, the match ends without a winner.
+
+These values are playtest defaults, not a final balance decision. Guest bests have no connection to ranked play or the original game's browser storage.
+
+## Preview and hosted setup
+
+The preview room service is local-only on port 3001. [Vite's dev proxy](https://vite.dev/config/server-options#server-proxy) and [preview proxy](https://vite.dev/config/preview-options#preview-proxy) forward its Socket.IO traffic. The original site still uses its existing port-3000 server and needs no changes.
+
+The proposed hosted split is a separate [Vercel Vite project](https://vercel.com/docs/frameworks/frontend/vite) for the frontend and a [Render web service](https://render.com/docs/websocket) for the room server. The frontend build needs the full repo checkout because it reads the existing dictionary. Before deploying multiplayer, configure a hosted bind address and port, health check, and explicit allowed frontend origins, then set `VITE_ROOMS_ORIGIN` to the deployed room service URL and test from two browsers. No production configuration, account services, or public rankings are included in this phase.
+
+See [legacy gameplay and storage](../docs/phase-1-baseline.md) for the behavior of the original app.
