@@ -107,8 +107,12 @@ export function SurvivalGame() {
       )}
       {alive && (
         <>
-          <p>Floor <strong>{run.floor}</strong> · {run.hearts} hearts · {run.wordsOnFloor}/{wordsPerSurvivalFloor} words</p>
-          <p id="survival-rule">{botTurn ? 'Bot starts with' : 'Start with'} <strong>{run.nextLetter.toUpperCase()}</strong>. Use at least {run.rule.minimumLength} letters.
+          <div className="round-stats survival-stats">
+            <p>Floor <strong>{run.floor}</strong></p>
+            <p>Hearts <strong className="heart-count"><span aria-hidden="true">{'♥'.repeat(run.hearts)}{'♡'.repeat(3 - run.hearts)}</span><span className="sr-only">{run.hearts} of 3 hearts</span></strong></p>
+            <p>Floor progress <strong>{run.wordsOnFloor}/{wordsPerSurvivalFloor} words</strong></p>
+          </div>
+          <p className="play-rule" id="survival-rule">{botTurn ? 'Bot starts with' : 'Start with'} <strong>{run.nextLetter.toUpperCase()}</strong>. Use at least {run.rule.minimumLength} letters.
             {run.rule.bannedLetter && <> No <strong>{run.rule.bannedLetter.toUpperCase()}</strong>.</>}
           </p>
           <form onSubmit={submit}>

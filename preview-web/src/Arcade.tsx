@@ -38,7 +38,7 @@ function ChainArt() {
           <g className="arcade-tile tile-c"><rect y="11" width="110" height="108" rx="21" fill="#8d5d72"/><rect width="110" height="108" rx="21" fill="#ffacd0"/><text x="54" y="78" textAnchor="middle" fill="#291826">A</text><text className="tile-number" x="93" y="23" fill="#5e3046">1</text></g>
         </g>
       </svg>
-      <div className="art-bottom"><span>LAST LETTER WINS THE NEXT TURN</span><span>↗</span></div>
+      <div className="art-bottom"><span>LAST LETTER SETS THE NEXT MOVE</span><span>↗</span></div>
     </div>
   );
 }
