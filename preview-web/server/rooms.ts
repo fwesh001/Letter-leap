@@ -43,11 +43,11 @@ function findRoom(id: string) { return rooms.get(membership.get(id) ?? ''); }
 function readName(value: unknown) { return typeof value==='string'?value.trim().slice(0,24):''; }
 
 io.on('connection',socket=>{
-  let lastInput = 0;
-  const allowed = () => {
+  const lastInput = new Map<string, number>();
+  const allowed = (action: string) => {
     const now = Date.now();
-    if (now-lastInput<150) return false;
-    lastInput=now;
+    if (now - (lastInput.get(action) ?? 0) < 150) return false;
+    lastInput.set(action, now);
     return true;
   };
   const respond = (reply:unknown, error?:string) => {
@@ -60,7 +60,7 @@ io.on('connection',socket=>{
     sendRoom(room);
   };
   socket.on('room:create',(payload:unknown,reply:unknown)=>{
-    if (!allowed()) return respond(reply,'Please wait a moment.');
+    if (!allowed('room:create')) return respond(reply,'Please wait a moment.');
     if (findRoom(socket.id)) return respond(reply,'Leave your current room first.');
     if (rooms.size>=100) return respond(reply,'The preview is full.');
     const name=readName(payload);
@@ -73,7 +73,7 @@ io.on('connection',socket=>{
     respond(reply);
   });
   socket.on('room:join',(raw:unknown,reply:unknown)=>{
-    if (!allowed()) return respond(reply,'Please wait a moment.');
+    if (!allowed('room:join')) return respond(reply,'Please wait a moment.');
     if (findRoom(socket.id)) return respond(reply,'Leave your current room first.');
     if (!raw || typeof raw!=='object' || !('code' in raw) || !('name' in raw) || typeof raw.code!=='string')
       return respond(reply,'Enter a room code and display name.');
@@ -86,7 +86,7 @@ io.on('connection',socket=>{
     respond(reply);
   });
   socket.on('match:start',(raw:unknown,reply:unknown)=>{
-    if (!allowed()) return respond(reply,'Please wait a moment.');
+    if (!allowed('match:start')) return respond(reply,'Please wait a moment.');
     const room=findRoom(socket.id);
     if(!room || room.host!==socket.id) return respond(reply,'Only the host can start.');
     if(room.players.length<2 || room.match?.status==='playing') return respond(reply,'A new match needs at least two players.');
@@ -97,7 +97,7 @@ io.on('connection',socket=>{
     respond(reply);
   });
   socket.on('match:word',(raw:unknown,reply:unknown)=>{
-    if (!allowed()) return respond(reply,'Please wait a moment.');
+    if (!allowed('match:word')) return respond(reply,'Please wait a moment.');
     const room=findRoom(socket.id);
     if(!room?.match || typeof raw!=='string' || raw.length>64) return respond(reply,'Enter a valid word in an active room.');
     const step=submitMatch(room.match,socket.id,raw,dictionary,Date.now());
