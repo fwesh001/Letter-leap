@@ -13,13 +13,13 @@ For Multiplayer, also run `npm run rooms` from `preview-web` in a second termina
 
 ## Playtest defaults
 
-- Classic: alternate turns with the bot, 60 fixed seconds, words of at least two letters, one point per letter. The best completed score is stored on this browser only.
+- Classic: alternate with the bot. Easy starts at 60s (2+ letters, +10s per valid word); Medium at 40s (3+ letters, +5s); Hard at 30s (4+ letters, +5s). Every ten words across both players raises the minimum. Player words earn one point per letter plus the original rare-token, long-word and streak bonuses. New personal bests are kept per difficulty in this browser; old preview scores used different rules and aren’t compared.
 - Survival: alternate turns with the bot, three hearts, four accepted player words per floor, rising word length and rotating banned letters. Blank input does not cost a heart. The deepest completed run is stored on this browser only.
 - Multiplayer: 2–6 guests and a shared word chain. The host picks highest score after three rounds or last player standing. Turns last 20 seconds. A timed-out score-match player loses the turn; a timed-out elimination player is out. If a player leaves mid-match, the match ends without a winner.
 
-The bot follows the last-letter chain, shares the no-repeats rule, and obeys the active floor rules. Only player words earn points or advance floors. A run ends in a win when the bot cannot play a legal word.
+The bot follows the last-letter chain, shares the no-repeats rule, and obeys the active floor rules. Only player words earn points. Survival floors still advance on player words only. A run ends in a win when the bot cannot play a legal word.
 
-These values are playtest defaults, not a final balance decision. Guest bests have no connection to ranked play or the original game's browser storage.
+Survival and Multiplayer values are playtest defaults, not a final balance decision. Guest bests have no connection to ranked play or the original game's browser storage.
 
 ## Preview and hosted setup
 

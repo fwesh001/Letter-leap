@@ -72,3 +72,11 @@ h1 {
   font: inherit;
   width: 100%;
 }
+
+.classic-setup select {
+  min-height: 44px;
+  margin-inline-start: .5rem;
+  padding: .25rem .5rem;
+  font: inherit;
+  max-width: 100%;
+}

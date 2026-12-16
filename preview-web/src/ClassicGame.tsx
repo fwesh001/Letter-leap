@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { playClassicBot, secondsRemaining, startClassic, submitClassic } from './game/classic.ts';
-import type { ClassicRound } from './game/classic.ts';
+import { CLASSIC_DIFFICULTIES, classicMinimumLength, playClassicBot, secondsRemaining, startClassic, submitClassic } from './game/classic.ts';
+import type { ClassicDifficulty, ClassicRound } from './game/classic.ts';
 import { awaitingBot, BOT_DELAY_MS } from './game/solo-bot.ts';
 import { loadGameDictionary } from './game/dictionary';
 
@@ -9,7 +9,6 @@ const BEST_KEY = 'letter-leap-preview.classic-best';
 const messages = {
   empty: 'Type a word first.',
   repeated: 'That word is already in this chain.',
-  'too-short': 'Use at least two letters.',
   'wrong-letter': 'Start with the highlighted letter.',
   'not-in-dictionary': 'That word is not in the dictionary.',
   'banned-letter': 'This word contains a banned letter.',
@@ -18,9 +17,9 @@ const messages = {
   ended: 'This round is over.',
 };
 
-function readBest(): number {
+function readBest(difficulty: ClassicDifficulty): number {
   try {
-    const saved = Number(localStorage.getItem(BEST_KEY));
+    const saved = Number(localStorage.getItem(`${BEST_KEY}.${difficulty}`));
     return Number.isSafeInteger(saved) && saved > 0 ? saved : 0;
   } catch {
     return 0;
@@ -34,7 +33,9 @@ export function ClassicGame() {
   const [remaining, setRemaining] = useState(0);
   const [word, setWord] = useState('');
   const [feedback, setFeedback] = useState('');
-  const [best, setBest] = useState(readBest);
+  const [difficulty, setDifficulty] = useState<ClassicDifficulty>('easy');
+  const [best, setBest] = useState(() => readBest('easy'));
+  const config = CLASSIC_DIFFICULTIES[difficulty];
   const entry = useRef<HTMLInputElement>(null);
   const replay = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
@@ -59,12 +60,12 @@ export function ClassicGame() {
     if (!ended) return;
     setBest((previous) => Math.max(previous, score));
     try {
-      localStorage.setItem(BEST_KEY, String(Math.max(readBest(), score)));
+      localStorage.setItem(`${BEST_KEY}.${difficulty}`, String(Math.max(readBest(difficulty), score)));
     } catch {
       // The score remains usable for the current session.
     }
     replay.current?.focus();
-  }, [ended, score]);
+  }, [difficulty, ended, score]);
 
   useEffect(() => {
     if (round && !ended && !botTurn) entry.current?.focus();
@@ -99,7 +100,7 @@ export function ClassicGame() {
     const open = openingLetters[Math.floor(Math.random() * openingLetters.length)] ?? 'a';
     setLoadStatus('idle');
     const now = performance.now();
-    const next = startClassic(now, open);
+    const next = startClassic(now, open, difficulty);
     setRemaining(secondsRemaining(next, now));
     setRound(next);
     setWord('');
@@ -111,21 +112,40 @@ export function ClassicGame() {
     if (!round || !dictionary) return;
     const { round: next, result } = submitClassic(round, word, dictionary, performance.now());
     if (!result.accepted) {
-      setFeedback(messages[result.reason]);
+      setRound(next);
+      setFeedback(result.reason === 'too-short'
+        ? `Use at least ${classicMinimumLength(round)} letters.`
+        : messages[result.reason]);
       if (result.reason === 'expired') setRemaining(0);
       else entry.current?.focus();
       return;
     }
     setRound(next);
     setWord('');
-    setFeedback(`${result.word} accepted. Bot is thinking…`);
+    setFeedback(`${result.word} accepted. +${config.bonusSeconds}s. Bot is thinking…`);
   }
 
   return (
     <section className="classic" aria-labelledby="classic-title">
       <h2 id="classic-title">Classic</h2>
-      <p>Take turns with the bot for 60 seconds and beat your best. Longer words earn more points.</p>
-      <p>Personal best: <strong>{best}</strong></p>
+      <p>Take turns with the bot and beat your best. Longer, rarer words and streaks earn bonus points.</p>
+      {(!round || ended) && (
+        <div className="classic-setup">
+          <label htmlFor="classic-difficulty">Difficulty</label>
+          <select id="classic-difficulty" value={difficulty} disabled={loadStatus === 'loading'} onChange={(event) => {
+            const selected = event.target.value as ClassicDifficulty;
+            setDifficulty(selected);
+            setBest(readBest(selected));
+            setRound(undefined);
+            setFeedback('');
+          }}>
+            {Object.entries(CLASSIC_DIFFICULTIES).map(([value, options]) =>
+              <option key={value} value={value}>{options.label}</option>)}
+          </select>
+          <p>{config.seconds}s to start · {config.minimumLength}+ letters · +{config.bonusSeconds}s per accepted word</p>
+        </div>
+      )}
+      <p>{config.label} personal best: <strong>{best}</strong></p>
       {!round && (
         <>
           <button type="button" disabled={loadStatus === 'loading'} onClick={() => void start()}>
@@ -139,6 +159,7 @@ export function ClassicGame() {
           <div className="round-stats">
             <p aria-label="Required starting letter">{botTurn ? 'Bot starts with' : 'Start with'} <strong>{round.nextLetter.toUpperCase()}</strong></p>
             <p role="timer" aria-label="Time left">{remaining}s</p>
+            <p>Minimum: <strong>{classicMinimumLength(round)} letters</strong></p>
             <p>Score: <strong>{score}</strong></p>
           </div>
           <form onSubmit={submit}>
@@ -150,6 +171,7 @@ export function ClassicGame() {
               <button type="submit" disabled={botTurn}>Play word</button>
             </div>
           </form>
+          <p role="status">{remaining > 0 && remaining <= 10 ? 'Time is running low.' : ''}</p>
           <p id="classic-feedback" role="status">{feedback}</p>
           {round.words.length > 0 && <ul className="word-chain" aria-label="Word chain">{round.words.map((item, index) => <li key={item}><strong>{index % 2 ? 'Bot' : 'You'}:</strong> {item}</li>)}</ul>}
         </>
