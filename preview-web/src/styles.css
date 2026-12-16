@@ -24,3 +24,37 @@ h1 {
   letter-spacing: .08em;
   text-transform: uppercase;
 }
+
+.classic {
+  padding-block: 1rem;
+  margin-block: 1.5rem;
+  border-block: 1px solid currentColor;
+}
+
+.round-stats, .word-entry, .word-chain {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.word-entry input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.word-entry input, button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  font: inherit;
+}
+
+.word-chain { padding: 0; list-style: none; }
+
+.word-chain li {
+  border: 1px solid currentColor;
+  border-radius: .4rem;
+  padding-inline: .5rem;
+  overflow-wrap: anywhere;
+}

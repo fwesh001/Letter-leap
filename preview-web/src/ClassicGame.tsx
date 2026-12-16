@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import dictionaryUrl from '../../frontend/data/words.txt?url';
+import { secondsRemaining, startClassic, submitClassic } from './game/classic.ts';
+import type { ClassicRound } from './game/classic.ts';
+import { createDictionary } from './game/word-rules.ts';
+
+const BEST_KEY = 'letter-leap-preview.classic-best';
+const messages = {
+  empty: 'Type a word first.',
+  repeated: 'That word is already in this chain.',
+  'too-short': 'Use at least two letters.',
+  'wrong-letter': 'Start with the highlighted letter.',
+  'not-in-dictionary': 'That word is not in the dictionary.',
+  'banned-letter': 'This word contains a banned letter.',
+  expired: 'Time is up.',
+};
+
+function readBest(): number {
+  try {
+    const saved = Number(localStorage.getItem(BEST_KEY));
+    return Number.isSafeInteger(saved) && saved > 0 ? saved : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function ClassicGame() {
+  const [dictionary, setDictionary] = useState<ReadonlySet<string>>();
+  const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [round, setRound] = useState<ClassicRound>();
+  const [remaining, setRemaining] = useState(0);
+  const [word, setWord] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [best, setBest] = useState(readBest);
+  const entry = useRef<HTMLInputElement>(null);
+  const replay = useRef<HTMLButtonElement>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!round) return;
+    const refresh = () => setRemaining(secondsRemaining(round, performance.now()));
+    refresh();
+    const timer = window.setInterval(refresh, 100);
+    return () => window.clearInterval(timer);
+  }, [round]);
+
+  const ended = round !== undefined && remaining === 0;
+  const score = round?.score ?? 0;
+
+  useEffect(() => {
+    if (!ended) return;
+    setBest((previous) => Math.max(previous, score));
+    try {
+      localStorage.setItem(BEST_KEY, String(Math.max(readBest(), score)));
+    } catch {
+      // The score remains usable for the current session.
+    }
+    replay.current?.focus();
+  }, [ended, score]);
+
+  useEffect(() => {
+    if (round && !ended) entry.current?.focus();
+  }, [round, ended]);
+
+  async function start() {
+    let words = dictionary;
+    if (!words) {
+      setLoadStatus('loading');
+      try {
+        const response = await fetch(dictionaryUrl);
+        if (!response.ok) throw new Error('Dictionary unavailable');
+        words = createDictionary(await response.text());
+        if (!words.has('apple') || !words.has('earth')) throw new Error('Dictionary unavailable');
+        if (!mounted.current) return;
+        setDictionary(words);
+      } catch {
+        if (mounted.current) setLoadStatus('error');
+        return;
+      }
+    }
+    const openingLetters = ['a', 'c', 'e', 'm', 's', 't'];
+    const open = openingLetters[Math.floor(Math.random() * openingLetters.length)] ?? 'a';
+    setLoadStatus('idle');
+    const now = performance.now();
+    const next = startClassic(now, open);
+    setRemaining(secondsRemaining(next, now));
+    setRound(next);
+    setWord('');
+    setFeedback('');
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!round || !dictionary) return;
+    const { round: next, result } = submitClassic(round, word, dictionary, performance.now());
+    if (!result.accepted) {
+      setFeedback(messages[result.reason]);
+      if (result.reason === 'expired') setRemaining(0);
+      else entry.current?.focus();
+      return;
+    }
+    setRound(next);
+    setWord('');
+    setFeedback(`${result.word} accepted. Next letter: ${result.nextLetter.toUpperCase()}.`);
+  }
+
+  return (
+    <section className="classic" aria-labelledby="classic-title">
+      <h2 id="classic-title">Classic</h2>
+      <p>Chain words for 60 seconds and beat your best. Longer words earn more points.</p>
+      <p>Personal best: <strong>{best}</strong></p>
+      {!round && (
+        <>
+          <button type="button" disabled={loadStatus === 'loading'} onClick={() => void start()}>
+            {loadStatus === 'loading' ? 'Loading dictionary…' : loadStatus === 'error' ? 'Try again' : 'Start Classic'}
+          </button>
+          {loadStatus === 'error' && <p role="alert">Couldn’t load the dictionary. Try again.</p>}
+        </>
+      )}
+      {round && !ended && (
+        <>
+          <div className="round-stats">
+            <p aria-label="Required starting letter">Start with <strong>{round.nextLetter.toUpperCase()}</strong></p>
+            <p role="timer" aria-label="Time left">{remaining}s</p>
+            <p>Score: <strong>{score}</strong></p>
+          </div>
+          <form onSubmit={submit}>
+            <label htmlFor="classic-word">Your word</label>
+            <div className="word-entry">
+              <input id="classic-word" ref={entry} value={word} onChange={(event) => setWord(event.target.value)}
+                autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="go" maxLength={64}
+                aria-describedby="classic-feedback" />
+              <button type="submit">Play word</button>
+            </div>
+          </form>
+          <p id="classic-feedback" role="status">{feedback}</p>
+          {round.words.length > 0 && <ul className="word-chain" aria-label="Word chain">{round.words.map((item) => <li key={item}>{item}</li>)}</ul>}
+        </>
+      )}
+      {ended && (
+        <>
+          <p role="status">Time’s up. Final score: <strong>{score}</strong>. Chain: {round.words.length} {round.words.length === 1 ? 'word' : 'words'}.</p>
+          <button ref={replay} type="button" onClick={() => void start()}>Play again</button>
+        </>
+      )}
+    </section>
+  );
+}
