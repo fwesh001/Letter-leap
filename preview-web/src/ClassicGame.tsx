@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import dictionaryUrl from '../../frontend/data/words.txt?url';
 import { secondsRemaining, startClassic, submitClassic } from './game/classic.ts';
 import type { ClassicRound } from './game/classic.ts';
-import { createDictionary } from './game/word-rules.ts';
+import { loadGameDictionary } from './game/dictionary';
 
 const BEST_KEY = 'letter-leap-preview.classic-best';
 const messages = {
@@ -72,10 +71,7 @@ export function ClassicGame() {
     if (!words) {
       setLoadStatus('loading');
       try {
-        const response = await fetch(dictionaryUrl);
-        if (!response.ok) throw new Error('Dictionary unavailable');
-        words = createDictionary(await response.text());
-        if (!words.has('apple') || !words.has('earth')) throw new Error('Dictionary unavailable');
+        words = await loadGameDictionary();
         if (!mounted.current) return;
         setDictionary(words);
       } catch {
