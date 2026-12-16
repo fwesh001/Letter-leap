@@ -46,3 +46,14 @@ After Render reports ready, verify that the service's `/healthz` returns `{"ok":
 Free instances can take about a minute to wake and share the workspace's free allowance. Rooms are held in memory and do not survive a restart. No accounts or persistent rankings are part of this stage.
 
 See [legacy gameplay and storage](../docs/phase-1-baseline.md) for the behavior of the original app.
+
+## Optional accounts and personal-best sync
+
+No credentials are required for guest play. Without the two settings below, the account panel is hidden and existing local guest bests still work.
+
+1. Use a separate Letter-Leap Supabase project, not another app's database. Apply `supabase/migrations/202612170001_personal_bests.sql` once. For local evaluation, the database tests use an isolated Postgres instance and don't need a real project.
+2. Enable email/password auth with email confirmation on, a minimum password length of at least 12 on the server, and a proper SMTP sender for public testing. Set the Site URL and permitted redirects to the exact Letter-Leap origin in [Supabase Auth URL configuration](https://supabase.com/docs/guides/auth/redirect-urls). The email should finish on the same origin where sign-up began. Keep unrelated origins and arbitrary wildcards out of the allowlist.
+3. Set `VITE_SUPABASE_URL` to the project's HTTPS API origin (no trailing slash) and `VITE_SUPABASE_PUBLISHABLE_KEY` to its `sb_publishable_` key. These are public frontend settings. Never use a secret or service-role key in Vite or in Git. To test locally use `preview-web/.env.local`; on Vercel set both only for the intended Letter-Leap deployment and rebuild.
+4. Verify email confirmation, then play a solo run while signed in. In a separate browser session sign in to the same account and check the best. Verify a different account and a signed-out guest don't see it.
+
+Only the highest Classic score per difficulty and Survival floor are synced. Browser-only guest records stay independent. The server enforces account isolation and never overwrites a higher record with a lower one. Failed syncs leave account scores in that browser for retry. These are private, client-reported personal records, not a public leaderboard. Ranked scoring must verify the game server-side before any points are published.

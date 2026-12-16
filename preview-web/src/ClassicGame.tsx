@@ -5,7 +5,7 @@ import type { ClassicDifficulty, ClassicRound } from './game/classic.ts';
 import { awaitingBot, BOT_DELAY_MS } from './game/solo-bot.ts';
 import { loadGameDictionary } from './game/dictionary';
 
-const BEST_KEY = 'letter-leap-preview.classic-best';
+import { useProgress } from './progress/ProgressProvider';
 const messages = {
   empty: 'Type a word first.',
   repeated: 'That word is already in this chain.',
@@ -17,15 +17,6 @@ const messages = {
   ended: 'This round is over.',
 };
 
-function readBest(difficulty: ClassicDifficulty): number {
-  try {
-    const saved = Number(localStorage.getItem(`${BEST_KEY}.${difficulty}`));
-    return Number.isSafeInteger(saved) && saved > 0 ? saved : 0;
-  } catch {
-    return 0;
-  }
-}
-
 export function ClassicGame() {
   const [dictionary, setDictionary] = useState<ReadonlySet<string>>();
   const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -34,7 +25,9 @@ export function ClassicGame() {
   const [word, setWord] = useState('');
   const [feedback, setFeedback] = useState('');
   const [difficulty, setDifficulty] = useState<ClassicDifficulty>('easy');
-  const [best, setBest] = useState(() => readBest('easy'));
+  const { owner, bests, record } = useProgress();
+  const roundOwner = useRef('guest');
+  const best = bests[`classic.${difficulty}`] ?? 0;
   const config = CLASSIC_DIFFICULTIES[difficulty];
   const entry = useRef<HTMLInputElement>(null);
   const replay = useRef<HTMLButtonElement>(null);
@@ -58,14 +51,9 @@ export function ClassicGame() {
 
   useEffect(() => {
     if (!ended) return;
-    setBest((previous) => Math.max(previous, score));
-    try {
-      localStorage.setItem(`${BEST_KEY}.${difficulty}`, String(Math.max(readBest(difficulty), score)));
-    } catch {
-      // The score remains usable for the current session.
-    }
+    record(roundOwner.current, `classic.${difficulty}`, score);
     replay.current?.focus();
-  }, [difficulty, ended, score]);
+  }, [difficulty, ended, score, record]);
 
   useEffect(() => {
     if (round && !ended && !botTurn) entry.current?.focus();
@@ -102,6 +90,7 @@ export function ClassicGame() {
     const now = performance.now();
     const next = startClassic(now, open, difficulty);
     setRemaining(secondsRemaining(next, now));
+    roundOwner.current = owner;
     setRound(next);
     setWord('');
     setFeedback('');
@@ -135,7 +124,6 @@ export function ClassicGame() {
           <select id="classic-difficulty" value={difficulty} disabled={loadStatus === 'loading'} onChange={(event) => {
             const selected = event.target.value as ClassicDifficulty;
             setDifficulty(selected);
-            setBest(readBest(selected));
             setRound(undefined);
             setFeedback('');
           }}>

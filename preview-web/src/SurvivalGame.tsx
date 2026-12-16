@@ -5,7 +5,7 @@ import { awaitingBot } from './game/solo-bot.ts';
 import { maxSurvivalHearts, playSurvivalBot, spendSurvivalToken, startSurvival, submitSurvival, SURVIVAL_BOT_DELAY_MS, wordsPerSurvivalFloor } from './game/survival.ts';
 import type { SurvivalRun } from './game/survival.ts';
 
-const FLOOR_KEY = 'letter-leap-preview.survival-best.v2';
+import { useProgress } from './progress/ProgressProvider';
 const rejection = {
   empty: 'Type a word first.',
   repeated: 'That word is already in this chain.',
@@ -17,19 +17,12 @@ const rejection = {
   'bot-turn': 'Wait for the bot’s turn.',
 };
 
-function savedFloor() {
-  try {
-    const floor = Number(localStorage.getItem(FLOOR_KEY));
-    return Number.isSafeInteger(floor) && floor > 0 ? floor : 0;
-  } catch {
-    return 0;
-  }
-}
-
 export function SurvivalGame() {
   const [run, setRun] = useState<SurvivalRun>();
   const [dictionary, setDictionary] = useState<ReadonlySet<string>>();
-  const [best, setBest] = useState(savedFloor);
+  const { owner, bests, record } = useProgress();
+  const runOwner = useRef('guest');
+  const best = bests['survival.floor'] ?? 0;
   const [word, setWord] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,9 +41,8 @@ export function SurvivalGame() {
 
   useEffect(() => {
     if (!ended || !run) return;
-    setBest(previous => Math.max(previous, run.floor));
-    try { localStorage.setItem(FLOOR_KEY, String(Math.max(savedFloor(), run.floor))); } catch { /* Optional storage. */ }
-  }, [ended, run]);
+    record(runOwner.current, 'survival.floor', run.floor);
+  }, [ended, run, record]);
 
   useEffect(() => {
     if (!run || !dictionary || !botTurn) return;
@@ -70,6 +62,7 @@ export function SurvivalGame() {
     setLoadError(false);
     try {
       setDictionary(await loadGameDictionary());
+      runOwner.current = owner;
       setRun(startSurvival());
       setWord('');
       setMessage('');
