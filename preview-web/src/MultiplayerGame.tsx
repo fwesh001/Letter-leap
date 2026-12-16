@@ -13,6 +13,7 @@ interface Room {
 }
 interface RoomView extends Room { receivedAt: number }
 type Acknowledgment = { ok: true } | { ok: false; error: string };
+const roomsOrigin = import.meta.env.VITE_ROOMS_ORIGIN?.trim();
 
 const rejection: Record<string,string> = {
   'not-your-turn':'Wait for your turn.',
@@ -27,6 +28,7 @@ const rejection: Record<string,string> = {
 
 export function MultiplayerGame() {
   const socketRef = useRef<Socket | undefined>(undefined);
+  const hostedUnavailable = !roomsOrigin && !import.meta.env.DEV && !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
   const [status, setStatus] = useState<'idle'|'connecting'|'online'|'offline'>('idle');
   const [room, setRoom] = useState<RoomView>();
   const [message, setMessage] = useState('');
@@ -38,7 +40,11 @@ export function MultiplayerGame() {
   const [clock, setClock] = useState(0);
   const wordRef = useRef<HTMLInputElement>(null);
 
-  useEffect(()=>()=>{socketRef.current?.removeAllListeners();socketRef.current?.disconnect();},[]);
+  useEffect(() => () => {
+    socketRef.current?.removeAllListeners();
+    socketRef.current?.io.removeAllListeners('reconnect_failed');
+    socketRef.current?.disconnect();
+  }, []);
   useEffect(()=>{
     if (room?.match?.status!=='playing') return;
     const refresh = () => setClock(Math.max(0,Math.ceil((room.match!.endsAt-room.now-(performance.now()-room.receivedAt))/1000)));
@@ -51,13 +57,22 @@ export function MultiplayerGame() {
     setStatus('connecting');
     setMessage('');
     if (socketRef.current) { socketRef.current.connect(); return; }
-    const socket=io(import.meta.env.VITE_ROOMS_ORIGIN || undefined,{path:'/preview-socket.io',autoConnect:false,timeout:4_000});
+    const socket = io(roomsOrigin || undefined, {
+      path: '/preview-socket.io', autoConnect: false, timeout: 8_000,
+      reconnectionAttempts: roomsOrigin ? 16 : 0, reconnectionDelay: 1_500, reconnectionDelayMax: 5_000,
+      reconnection: Boolean(roomsOrigin),
+    });
+    const unreachable = () => {
+      setStatus('offline');
+      setMessage('Couldn’t reach the room server. Try reconnecting.');
+    };
     socket.on('connect',()=>{setStatus('online');setMessage('');});
-    socket.on('connect_error',()=>{setStatus('offline');setMessage('Couldn’t reach the preview room server.');});
+    socket.on('connect_error', () => { if (!socket.active) unreachable(); });
+    socket.io.on('reconnect_failed', unreachable);
     socket.on('disconnect',()=>{
       setPending(false);
       setRoom(undefined);
-      setStatus('offline');
+      setStatus(socket.active ? 'connecting' : 'offline');
       setMessage('Disconnected. Join again once connected.');
     });
     socket.on('room:update',(value:Room)=>{
@@ -97,12 +112,13 @@ export function MultiplayerGame() {
     <section className="classic" aria-labelledby="multiplayer-title">
       <h2 id="multiplayer-title">Multiplayer</h2>
       <p>Invite friends by room code. The host chooses how to win.</p>
-      {!import.meta.env.VITE_ROOMS_ORIGIN && !import.meta.env.DEV && !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) && (
+      {hostedUnavailable && (
         <p className="play-rule">Online rooms aren’t connected to this playtest yet. <a href="https://letter-leap.onrender.com/">Play online in the original game ↗</a></p>
       )}
-      {status!=='online' && <button type="button" onClick={connect} disabled={status==='connecting'}>
+      {!hostedUnavailable && status!=='online' && <button type="button" onClick={connect} disabled={status==='connecting'}>
         {status==='connecting'?'Connecting…':status==='offline'?'Reconnect':'Connect to Multiplayer'}
       </button>}
+      {status === 'connecting' && roomsOrigin && <p role="status">The room server may take about a minute to wake up.</p>}
       {!room && status==='online' && (
         <div className="room-setup">
           <label htmlFor="room-name">Display name</label>
