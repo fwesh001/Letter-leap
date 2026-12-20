@@ -1,3 +1,4 @@
+import { ModeHeading, WordChain, WordEntry, WordPrompt } from './GameUI';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { CLASSIC_DIFFICULTIES, classicMinimumLength, playClassicBot, secondsRemaining, startClassic, submitClassic } from './game/classic.ts';
@@ -114,60 +115,61 @@ export function ClassicGame() {
     setFeedback(`${result.word} accepted. +${config.bonusSeconds}s. Bot is thinking…`);
   }
 
+  const playing = !!round && !ended;
+  const lowTime = remaining <= 10;
   return (
-    <section className="classic" aria-labelledby="classic-title">
-      <h2 id="classic-title">Classic</h2>
-      <p>Take turns with the bot and beat your best. Longer, rarer words and streaks earn bonus points.</p>
-      {(!round || ended) && (
-        <div className="classic-setup">
-          <label htmlFor="classic-difficulty">Difficulty</label>
-          <select id="classic-difficulty" value={difficulty} disabled={loadStatus === 'loading'} onChange={(event) => {
-            const selected = event.target.value as ClassicDifficulty;
-            setDifficulty(selected);
-            setRound(undefined);
-            setFeedback('');
-          }}>
-            {Object.entries(CLASSIC_DIFFICULTIES).map(([value, options]) =>
-              <option key={value} value={value}>{options.label}</option>)}
-          </select>
-          <p>{config.seconds}s to start · {config.minimumLength}+ letters · +{config.bonusSeconds}s per accepted word</p>
-        </div>
-      )}
-      <p>{config.label} personal best: <strong>{best}</strong></p>
-      {!round && (
+    <section className={playing ? 'in-round' : 'game-setup'} aria-labelledby="classic-title">
+      <ModeHeading mode="classic" playing={playing}>
+        <div className="heading-score"><span>Score</span> <strong>{score}</strong></div>
+      </ModeHeading>
+      {!playing && (
         <>
-          <button type="button" disabled={loadStatus === 'loading'} onClick={() => void start()}>
-            {loadStatus === 'loading' ? 'Loading dictionary…' : loadStatus === 'error' ? 'Try again' : 'Start Classic'}
+          {ended ? (
+            <p className="result" role="status">{round.botStuck ? 'You win! The bot ran out of words.' : 'Time’s up.'} Final score: <strong>{score}</strong>. Chain: {round.words.length} {round.words.length === 1 ? 'word' : 'words'}.</p>
+          ) : (
+            <p>Start each word with the last letter of the bot’s word. Earn bonuses for long words, rare letters and streaks.</p>
+          )}
+          <fieldset className="difficulty" disabled={loadStatus === 'loading'}>
+            <legend>Difficulty</legend>
+            <div>
+              {Object.entries(CLASSIC_DIFFICULTIES).map(([value, options]) => (
+                <label key={value}>
+                  <input type="radio" className="sr-only" name="difficulty" value={value} checked={value === difficulty}
+                    onChange={() => {
+                      setDifficulty(value as ClassicDifficulty);
+                      setRound(undefined);
+                      setFeedback('');
+                    }} />
+                  <span>{options.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <dl className="mode-rules">
+            <div><dt>Time</dt><dd>{config.seconds}s</dd></div>
+            <div><dt>Letters</dt><dd>{config.minimumLength}+</dd></div>
+            <div><dt>Per word</dt><dd>+{config.bonusSeconds}s</dd></div>
+          </dl>
+          <p className="best-line">{config.label} personal best: <strong>{best}</strong></p>
+          <button ref={replay} type="button" disabled={loadStatus === 'loading'} onClick={() => void start()}>
+            {loadStatus === 'loading' ? 'Loading dictionary…' : loadStatus === 'error' ? 'Try again' : ended ? 'Play again' : 'Start Classic'}
           </button>
           {loadStatus === 'error' && <p role="alert">Couldn’t load the dictionary. Try again.</p>}
         </>
       )}
-      {round && !ended && (
+      {playing && (
         <>
-          <div className="round-stats">
-            <p aria-label="Required starting letter">{botTurn ? 'Bot starts with' : 'Start with'} <strong>{round.nextLetter.toUpperCase()}</strong></p>
-            <p role="timer" aria-label="Time left">{remaining}s</p>
-            <p>Minimum: <strong>{classicMinimumLength(round)} letters</strong></p>
-            <p>Score: <strong>{score}</strong></p>
+          <div className="round-summary"><span>{config.label} · Best {best}</span><span>{round.words.length} in chain</span></div>
+          <div id="classic-rule">
+            <WordPrompt letter={round.nextLetter} minimum={classicMinimumLength(round)} turn={botTurn ? 'Bot’s turn' : 'Your turn'}>
+              <strong className={lowTime ? 'clock urgent' : 'clock'} role="timer" aria-label="Time left">{remaining}s</strong>
+            </WordPrompt>
           </div>
-          <form onSubmit={submit}>
-            <label htmlFor="classic-word">Your word</label>
-            <div className="word-entry">
-              <input id="classic-word" ref={entry} value={word} onChange={(event) => setWord(event.target.value)}
-                autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="go" maxLength={64}
-                aria-describedby="classic-feedback" disabled={botTurn} />
-              <button type="submit" disabled={botTurn}>Play word</button>
-            </div>
-          </form>
-          <p role="status">{remaining > 0 && remaining <= 10 ? 'Time is running low.' : ''}</p>
-          <p id="classic-feedback" role="status">{feedback}</p>
-          {round.words.length > 0 && <ul className="word-chain" aria-label="Word chain">{round.words.map((item, index) => <li key={item}><strong>{index % 2 ? 'Bot' : 'You'}:</strong> {item}</li>)}</ul>}
-        </>
-      )}
-      {ended && (
-        <>
-          <p role="status">{round.botStuck ? 'You win! The bot ran out of words.' : 'Time’s up.'} Final score: <strong>{score}</strong>. Chain: {round.words.length} {round.words.length === 1 ? 'word' : 'words'}.</p>
-          <button ref={replay} type="button" onClick={() => void start()}>Play again</button>
+          <WordEntry letter={botTurn ? undefined : round.nextLetter} id="classic-word" label="Your word" input={entry} value={word} setValue={setWord}
+            onSubmit={submit} waiting={botTurn} describedBy="classic-rule classic-feedback" />
+          <span className="sr-only" role="status">{lowTime ? 'Time is running low.' : ''}</span>
+          <p className="feedback" id="classic-feedback" role="status">{feedback}</p>
+          <WordChain words={round.words} label="Word chain" />
         </>
       )}
     </section>

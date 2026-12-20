@@ -61,3 +61,5 @@ Changing accounts or signing in or out clears unfinished solo runs. Switching mo
 ### Browser checks
 
 From `preview-web`, run `npx playwright install chromium` once, then `npm run test:accounts`. To use a system Chromium installation instead, run `CHROMIUM_PATH=/usr/bin/chromium npm run test:accounts`. The tests start a local Vite server and simulate Supabase responses in isolated browsers. They cover confirmation redirects, failed uploads, retries, cross-browser sync and player changes. Check email delivery and the configured redirects separately on the target deployment.
+
+Run `npm run test:mobile` with the same Chromium setup to check mode selection and solo gameplay at 320px and 390px widths. The tests also reduce the available height to simulate an on-screen keyboard. For multiplayer, use the local room server and two browser sessions as described above.

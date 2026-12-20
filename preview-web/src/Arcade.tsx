@@ -1,3 +1,4 @@
+import { Icon, headings } from './GameUI';
 import { AccountPanel } from './AccountPanel';
 import { PersonalBests } from './PersonalBests';
 import { useProgress } from './progress/ProgressProvider';
@@ -7,9 +8,9 @@ import { SurvivalGame } from './SurvivalGame';
 import { MultiplayerGame } from './MultiplayerGame';
 
 const modes = [
-  { id: 'classic', number: '01', mark: 'bolt', label: 'Classic', tag: 'TIME ATTACK', description: 'Race the clock against the bot and chase your best score.', Game: ClassicGame },
-  { id: 'survival', number: '02', mark: 'heart', label: 'Survival', tag: 'ENDURANCE', description: 'Climb the floors, protect your hearts, and adapt to new rules.', Game: SurvivalGame },
-  { id: 'multiplayer', number: '03', mark: 'versus', label: 'Multiplayer', tag: 'VERSUS', description: 'Share a room code and see who can keep the chain alive.', Game: MultiplayerGame },
+  { id: 'classic', number: '01', ...headings.classic, description: 'Beat the clock against the bot.', Game: ClassicGame },
+  { id: 'survival', number: '02', ...headings.survival, description: 'Climb floors with three hearts.', Game: SurvivalGame },
+  { id: 'multiplayer', number: '03', ...headings.multiplayer, description: 'Invite friends with a room code.', Game: MultiplayerGame },
 ] as const;
 type Mode = typeof modes[number]['id'];
 type Theme = 'light' | 'dark';
@@ -20,19 +21,6 @@ function readTheme(): Theme | undefined {
     const saved = localStorage.getItem(themeKey);
     return saved === 'light' || saved === 'dark' ? saved : undefined;
   } catch { return undefined; }
-}
-
-const iconPaths = {
-  bolt: 'M13 2 4 13h7l-1 9 10-12h-7l1-8Z',
-  heart: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z',
-  versus: 'M3 8h16m-4-4 4 4-4 4m6 4H5m4-4-4 4 4 4',
-  arrow: 'M6 18 18 6M7 6h11v11',
-  sun: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
-  moon: 'M20.5 14a8.6 8.6 0 0 1-10.5-10.5A8.7 8.7 0 1 0 20.5 14Z',
-} as const;
-
-function Icon({ name }: { name: keyof typeof iconPaths }) {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[name]} /></svg>;
 }
 
 function ChainArt() {
@@ -89,10 +77,11 @@ export function Arcade() {
   }
 
   return (
-    <div className="arcade" data-theme={theme}>
+    <div className="arcade" data-theme={theme} data-playing={active ? true : undefined}>
       <a className="skip-link" href="#arcade-main">Skip to content</a>
       <header className="site-header">
         <div className="site-inner">
+          {active && <button type="button" className="mobile-back back-button" onClick={() => navigate()}>← All modes</button>}
           <button className="brand" type="button" onClick={() => navigate()} aria-label="Letter Leap home">
             <span className="brand-tile" aria-hidden="true">L<span><Icon name="arrow" /></span></span>
             <span>LETTER<span className="brand-divider">/</span>LEAP</span>
@@ -112,7 +101,7 @@ export function Arcade() {
               <div className="hero-copy">
                 <p className="micro hero-label"><span>✦</span> THE WORD-CHAIN ARCADE</p>
                 <h1 id="arcade-title" tabIndex={-1} ref={title}>One word.<br /><em>Next move.</em></h1>
-                <p className="hero-description">Your last letter is their first. Chain words against the bot, climb floors, or go head-to-head with friends.</p>
+                <p className="hero-description">Your last letter starts the next word. Keep the chain going against the bot or your friends.</p>
                 <button className="primary hero-start" type="button" onClick={() => navigate('classic')}>Play Classic <span aria-hidden="true">→</span></button>
               </div>
               <ChainArt />
@@ -123,8 +112,8 @@ export function Arcade() {
                 {modes.map(item => (
                   <li key={item.id}>
                     <button className="mode-card" data-mode={item.id} type="button" onClick={() => navigate(item.id)}>
-                      <span className="mode-top"><span className="mode-mark" aria-hidden="true"><Icon name={item.mark} /></span><span className="micro">{item.number} / {item.tag}</span></span>
-                      <span className="mode-title">{item.label}<span aria-hidden="true"><Icon name="arrow" /></span></span>
+                      <span className="mode-top"><span className="mode-mark" aria-hidden="true"><Icon name={item.icon} /></span><span className="micro">{item.number} / {item.tag.toUpperCase()}</span></span>
+                      <span className="mode-title">{item.title}<span aria-hidden="true"><Icon name="arrow" /></span></span>
                       <span className="mode-description">{item.description}</span>
                     </button>
                   </li>
@@ -135,14 +124,14 @@ export function Arcade() {
             <AccountPanel />
           </>
         )}
-        <div className="play-view" hidden={!active} ref={panel} tabIndex={-1} aria-label={active ? `${active.label} game` : undefined}>
+        <div className="play-view" hidden={!active} ref={panel} tabIndex={-1} aria-label={active ? `${active.title} game` : undefined}>
           {active && (
             <>
               <nav className="game-nav" aria-label="Game navigation">
                 <button type="button" className="back-button" onClick={() => navigate()}>← All modes</button>
-                <span className="micro">MODE {active.number} / {active.tag}</span>
+                <span className="micro">MODE {active.number} / {active.tag.toUpperCase()}</span>
               </nav>
-              <h1 className="sr-only">{active.label} game</h1>
+              <h1 className="sr-only">{active.title} game</h1>
             </>
           )}
           {/* Solo runs belong to one player. Multiplayer rooms are independent of sign-in. */}
