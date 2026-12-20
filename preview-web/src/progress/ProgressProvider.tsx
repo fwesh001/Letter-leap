@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { createBestStore, isMetric, mergeBests, validBest } from './bests.ts';
+import { createBestStore, isMetric, validBest } from './bests.ts';
 import type { Bests, Metric } from './bests.ts';
 import { supabase } from './supabase.ts';
 
@@ -41,12 +41,20 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       setAccount(user ? { id: user.id, email: user.email } : undefined);
       setResolving(false);
     });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (owner === 'guest') return;
+    // Another device may have improved a score while this tab was in the background.
+    const onVisibility = () => { if (document.visibilityState === 'visible') retry(); };
+    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('online', retry);
     return () => {
-      data.subscription.unsubscribe();
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('online', retry);
     };
-  }, [retry]);
+  }, [owner, retry]);
 
   useEffect(() => {
     const client = supabase;
@@ -66,7 +74,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         if (isMetric(row.metric) && validBest(row.value)) remote[row.metric] = row.value;
       }
       const local = store.read(owner);
-      const merged = mergeBests(local, remote);
+      // Keep downloaded records even if a later upload fails.
+      store.save(owner, remote);
+      refreshView(n => n + 1);
       for (const [metric, value] of Object.entries(local)) {
         if (!isMetric(metric) || !validBest(value) || value <= (remote[metric] ?? 0)) continue;
         if (signal.aborted) return;
@@ -74,10 +84,12 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           .rpc('letter_leap_record_best', { expected_user: owner, best_metric: metric, best_value: value }).abortSignal(signal);
         if (signal.aborted) return;
         if (error) throw error;
-        if (validBest(saved)) merged[metric] = Math.max(merged[metric] ?? 0, saved);
+        if (!validBest(saved) || saved < value) throw new Error('Score was not confirmed.');
+        if (saved > value) {
+          store.save(owner, { [metric]: saved });
+          refreshView(n => n + 1);
+        }
       }
-      store.save(owner, merged);
-      refreshView(n => n + 1);
       phase('synced');
     }
 

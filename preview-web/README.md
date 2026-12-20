@@ -49,11 +49,15 @@ See [legacy gameplay and storage](../docs/phase-1-baseline.md) for the behavior 
 
 ## Optional accounts and personal-best sync
 
-No credentials are required for guest play. Without the two settings below, the account panel is hidden and existing local guest bests still work.
+The home screen shows personal bests for all three Classic difficulties and the deepest Survival floor. Guests can play without credentials. Without the two settings below, the account panel stays hidden and guest records remain local.
 
 1. Use a separate Letter-Leap Supabase project, not another app's database. Apply `supabase/migrations/202612170001_personal_bests.sql` once. For local evaluation, the database tests use an isolated Postgres instance and don't need a real project.
 2. Enable email/password auth with email confirmation on, a minimum password length of at least 12 on the server, and a proper SMTP sender for public testing. Set the Site URL and permitted redirects to the exact Letter-Leap origin in [Supabase Auth URL configuration](https://supabase.com/docs/guides/auth/redirect-urls). The email should finish on the same origin where sign-up began. Keep unrelated origins and arbitrary wildcards out of the allowlist.
 3. Set `VITE_SUPABASE_URL` to the project's HTTPS API origin (no trailing slash) and `VITE_SUPABASE_PUBLISHABLE_KEY` to its `sb_publishable_` key. These are public frontend settings. Never use a secret or service-role key in Vite or in Git. To test locally use `preview-web/.env.local`; on Vercel set both only for the intended Letter-Leap deployment and rebuild.
-4. Verify email confirmation, then play a solo run while signed in. In a separate browser session sign in to the same account and check the best. Verify a different account and a signed-out guest don't see it.
+4. Verify email confirmation in the browser that requested the link. If the link opens in a different browser, sign in with the confirmed email and password. Complete a solo run while signed in. In a separate browser session signed in to the same account, return to the game tab or select **Refresh scores**. Check that the new best appears. Verify a different account and a signed-out guest don't see it.
 
-Only the highest Classic score per difficulty and Survival floor are synced. Browser-only guest records stay independent. The server enforces account isolation and never overwrites a higher record with a lower one. Failed syncs leave account scores in that browser for retry. These are private, client-reported personal records, not a public leaderboard. Ranked scoring must verify the game server-side before any points are published.
+Changing accounts or signing in or out clears unfinished solo runs. Switching modes under the same account preserves them. The server enforces account isolation and never overwrites a higher record with a lower one. If sync fails, keep the tab open and select **Retry sync**. These private records are client-reported. Ranked scoring must verify the game server-side before any points are published.
+
+### Browser checks
+
+From `preview-web`, run `npx playwright install chromium` once, then `npm run test:accounts`. To use a system Chromium installation instead, run `CHROMIUM_PATH=/usr/bin/chromium npm run test:accounts`. The tests start a local Vite server and simulate Supabase responses in isolated browsers. They cover confirmation redirects, failed uploads, retries, cross-browser sync and player changes. Check email delivery and the configured redirects separately on the target deployment.

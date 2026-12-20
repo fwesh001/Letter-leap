@@ -193,6 +193,22 @@ button:disabled { cursor: default; }
   .survival-stats p strong { font-size: 1.02rem; }
 }
 
+.personal-bests { margin-top: clamp(2rem, 4vw, 3.5rem); }
+.personal-bests .section-heading { flex-wrap: wrap; gap: .5rem; }
+.personal-bests .micro { text-transform: uppercase; }
+.personal-bests p { color: var(--quiet); }
+.personal-bests dl {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem;
+  margin: 0; font-variant-numeric: tabular-nums;
+}
+.personal-bests dt { color: var(--quiet); font-size: .9rem; font-weight: 600; }
+.personal-bests dd { margin: .2rem 0 0; font-weight: 850; font-size: 1.45rem; color: var(--accent); }
+.personal-bests small, .no-best { font-size: .9rem; font-weight: 600; }
+.no-best { color: var(--quiet); font-weight: 400; }
+@media (max-width: 42rem) {
+  .personal-bests dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .account-panel {
   margin-block: 1.25rem 1.65rem;
   padding: .85rem 1.1rem;

@@ -1,4 +1,6 @@
 import { AccountPanel } from './AccountPanel';
+import { PersonalBests } from './PersonalBests';
+import { useProgress } from './progress/ProgressProvider';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ClassicGame } from './ClassicGame';
 import { SurvivalGame } from './SurvivalGame';
@@ -58,6 +60,7 @@ function ChainArt() {
 }
 
 export function Arcade() {
+  const { owner } = useProgress();
   const [mode, setMode] = useState<Mode>();
   const [theme, setTheme] = useState(readTheme);
   const navigationRequested = useRef(false);
@@ -128,6 +131,7 @@ export function Arcade() {
                 ))}
               </ul>
             </section>
+            <PersonalBests />
             <AccountPanel />
           </>
         )}
@@ -141,7 +145,12 @@ export function Arcade() {
               <h1 className="sr-only">{active.label} game</h1>
             </>
           )}
-          {modes.map(({ id, Game }) => <div className="game-panel" data-mode={id} key={id} hidden={mode !== id}><Game /></div>)}
+          {/* Solo runs belong to one player. Multiplayer rooms are independent of sign-in. */}
+          {modes.map(({ id, Game }) => (
+            <div className="game-panel" data-mode={id} key={id} hidden={mode !== id}>
+              <Game key={id === 'multiplayer' ? id : owner} />
+            </div>
+          ))}
         </div>
       </main>
       <footer className="site-footer"><span>LETTER / LEAP</span><span>Keep the chain going<span aria-hidden="true"> ↗</span></span></footer>

@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.ts",
+    "test:accounts": "node --test tests/accounts.browser.ts",
     "rooms": "node server/rooms.ts"
   },
   "dependencies": {
@@ -25,6 +26,7 @@
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "playwright": "1.62.1",
     "typescript": "6.0.3",
     "vite": "8.4.4"
   }
