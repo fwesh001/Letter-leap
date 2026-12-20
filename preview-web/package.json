@@ -11,18 +11,23 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.ts",
+    "test:accounts": "node --test tests/accounts.browser.ts",
+    "test:mobile": "node --test tests/mobile.browser.ts",
     "rooms": "node server/rooms.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "socket.io": "4.8.4",
     "socket.io-client": "4.8.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "playwright": "1.62.1",
     "typescript": "6.0.3",
     "vite": "8.4.4"
   }

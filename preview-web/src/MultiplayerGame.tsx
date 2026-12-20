@@ -1,3 +1,4 @@
+import { ModeHeading, WordChain, WordEntry, WordPrompt } from './GameUI';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { io } from 'socket.io-client';
@@ -108,73 +109,87 @@ export function MultiplayerGame() {
   const canStart=room?.host===ownId && !!room && match?.status!=='playing';
   useEffect(()=>{if(yourTurn) wordRef.current?.focus();},[yourTurn]);
 
+  const playing = match?.status === 'playing';
   return (
-    <section className="classic" aria-labelledby="multiplayer-title">
-      <h2 id="multiplayer-title">Multiplayer</h2>
-      <p>Invite friends by room code. The host chooses how to win.</p>
-      {hostedUnavailable && (
-        <p className="play-rule">Online rooms aren’t connected to this playtest yet. <a href="https://letter-leap.onrender.com/">Play online in the original game ↗</a></p>
+    <section className={playing ? 'in-round' : 'game-setup'} aria-labelledby="multiplayer-title">
+      <ModeHeading mode="multiplayer" playing={playing}>
+        {playing && <strong className={clock <= 5 ? 'clock urgent' : 'clock'} role="timer" aria-label="Turn time left">{clock}s</strong>}
+      </ModeHeading>
+      {!room && status !== 'online' && (
+        <>
+          <p>Share a room code with friends. Play for the highest score or be the last player standing.</p>
+          <dl className="mode-rules">
+            <div><dt>Players</dt><dd>2–6</dd></div>
+            <div><dt>Letters</dt><dd>2+</dd></div>
+            <div><dt>Per turn</dt><dd>20s</dd></div>
+          </dl>
+          {hostedUnavailable ? (
+            <p className="play-rule">Online rooms aren’t connected to this playtest yet. <a href="https://letter-leap.onrender.com/">Play online in the original game ↗</a></p>
+          ) : (
+            <button type="button" onClick={connect} disabled={status === 'connecting'}>
+              {status === 'connecting' ? 'Connecting…' : status === 'offline' ? 'Reconnect' : 'Connect to Multiplayer'}
+            </button>
+          )}
+          {status === 'connecting' && roomsOrigin && <p role="status">The room server may take about a minute to wake up.</p>}
+        </>
       )}
-      {!hostedUnavailable && status!=='online' && <button type="button" onClick={connect} disabled={status==='connecting'}>
-        {status==='connecting'?'Connecting…':status==='offline'?'Reconnect':'Connect to Multiplayer'}
-      </button>}
-      {status === 'connecting' && roomsOrigin && <p role="status">The room server may take about a minute to wake up.</p>}
-      {!room && status==='online' && (
+      {!room && status === 'online' && (
         <div className="room-setup">
           <label htmlFor="room-name">Display name</label>
-          <input id="room-name" maxLength={24} autoComplete="off" value={name} onChange={e=>setName(e.target.value)} />
-          <button type="button" disabled={!name.trim()||pending} onClick={()=>send('room:create',name)}>Create room</button>
+          <input id="room-name" placeholder="Your name" maxLength={24} autoComplete="off" value={name} onChange={e => setName(e.target.value)} />
+          <button type="button" disabled={!name.trim() || pending} onClick={() => send('room:create', name)}>Create room</button>
+          <div className="divider">or join a room</div>
           <label htmlFor="room-code">Room code</label>
-          <input id="room-code" maxLength={8} autoComplete="off" value={code} onChange={e=>setCode(e.target.value)} />
-          <button type="button" disabled={!name.trim()||!code.trim()||pending} onClick={()=>send('room:join',{name,code})}>Join room</button>
+          <input id="room-code" placeholder="8-character code" maxLength={8} autoComplete="off" autoCorrect="off" autoCapitalize="characters"
+            spellCheck={false} value={code} onChange={e => setCode(e.target.value.toUpperCase())} />
+          <button type="button" disabled={!name.trim() || !code.trim() || pending} onClick={() => send('room:join', {name, code})}>Join room</button>
         </div>
       )}
       {room && (
         <>
-          <p className="play-rule room-code">Room code: <strong>{room.code}</strong></p>
-          <ul aria-label="Room players">{(match?.players ?? room.players).map(player=>
-            <li key={player.id}>{player.name}{player.id===room.host?' (host)':''}{'score' in player?` · ${player.score} points`:''}
-              {'active' in player && !player.active?' · eliminated':''}</li>
+          {playing && (
+            <>
+              <div className="round-summary">
+                <span>{match.format === 'score' ? 'Highest score · 3 rounds' : 'Last player standing'}</span>
+                <span>{match.players.find(player => player.id === ownId)?.score} pts</span>
+              </div>
+              <div id="room-rule" role="status">
+                <WordPrompt letter={match.nextLetter} minimum={2} turn={yourTurn ? 'Your turn' : (turn?.name ?? 'Other player') + '’s turn'} />
+              </div>
+              {yourTurn && <WordEntry letter={match.nextLetter} id="room-word" label="Multiplayer word" input={wordRef} value={word} setValue={setWord}
+                onSubmit={play} waiting={pending || !word.trim()} describedBy="room-rule" />}
+              {message && <p role="alert">{message}</p>}
+              <WordChain words={match.words.map(item => item.word)} label="Shared word chain" solo={false} />
+            </>
+          )}
+          {match?.status === 'finished' && <p className="result" role="status">
+            {match.outcome === 'disconnect'
+              ? 'Match ended because a player left.'
+              : `${match.winners.length > 1 ? 'Tied winners' : 'Winner'}: ${match.players.filter(p => match.winners.includes(p.id)).map(p => p.name).join(', ')}.`}
+          </p>}
+          <p className="room-code">Room code <strong>{room.code}</strong></p>
+          <ul className="roster" aria-label="Room players">{(match?.players ?? room.players).map(player =>
+            <li key={player.id} aria-current={playing && player.id === turn?.id ? 'true' : undefined}>
+              <span>{player.name}{player.id === ownId && ' (you)'}{player.id === room.host && ' · Host'}</span>
+              {'active' in player && !player.active ? <strong>Out</strong> : 'score' in player && typeof player.score === 'number' && <strong>{player.score} pts</strong>}
+            </li>
           )}</ul>
           {canStart && (
             <div className="room-setup">
               <label htmlFor="match-format">Match format</label>
-              <select id="match-format" value={format} onChange={e=>setFormat(e.target.value==='elimination'?'elimination':'score')}>
+              <select id="match-format" value={format} onChange={e => setFormat(e.target.value === 'elimination' ? 'elimination' : 'score')}>
                 <option value="score">Highest score after 3 rounds</option>
                 <option value="elimination">Last player standing</option>
               </select>
-              <button type="button" disabled={room.players.length<2||pending} onClick={()=>send('match:start',format)}>Start match</button>
-              {room.players.length<2 && <span>Waiting for another player.</span>}
+              <button type="button" disabled={room.players.length < 2 || pending} onClick={() => send('match:start', format)}>Start match</button>
+              {room.players.length < 2 && <span>Waiting for another player.</span>}
             </div>
           )}
           {!canStart && !match && <p>Waiting for the host to start.</p>}
-          {match?.status==='playing' && (
-            <>
-              <p>Format: {match.format==='score'?'Highest score after 3 rounds':'Last player standing'}</p>
-              <p role="status">{yourTurn?'Your turn':`${turn?.name ?? 'Other player'}’s turn`}. Start with <strong>{match.nextLetter.toUpperCase()}</strong>.</p>
-              <p role="timer" aria-label="Turn time left">{clock}s</p>
-              {yourTurn && (
-                <form onSubmit={play}>
-                  <label htmlFor="room-word">Multiplayer word</label>
-                  <div className="word-entry">
-                    <input id="room-word" ref={wordRef} value={word} onChange={e=>setWord(e.target.value)}
-                      autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={64} enterKeyHint="go" />
-                    <button type="submit" disabled={pending || !word.trim()}>Play multiplayer word</button>
-                  </div>
-                </form>
-              )}
-              <ul className="word-chain" aria-label="Shared word chain">{match.words.map(item=><li key={item.word}>{item.word}</li>)}</ul>
-            </>
-          )}
-          {match?.status==='finished' && <p role="status">
-            {match.outcome==='disconnect'
-              ? 'Match ended because a player left.'
-              : `${match.winners.length>1?'Tied winners':'Winner'}: ${match.players.filter(p=>match.winners.includes(p.id)).map(p=>p.name).join(', ')}.`}
-          </p>}
-          <button type="button" onClick={()=>socketRef.current?.emit('room:leave')}>Leave room</button>
+          <button type="button" className="back-button leave" onClick={() => socketRef.current?.emit('room:leave')}>Leave room</button>
         </>
       )}
-      {message && <p role="alert">{message}</p>}
+      {!playing && message && <p role="alert">{message}</p>}
     </section>
   );
 }
